@@ -7,7 +7,8 @@ class NepseInvalidClientRequest(Exception):
 
 
 class NepseNetworkError(Exception):
-    pass
+    def __init__(self, response):
+        self.response = response
 
 
 class NepseTokenExpired(Exception):

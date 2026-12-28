@@ -17,7 +17,7 @@ __all__ = [
 ]
 
 __version__ = "0.7.0dev3"
-__release_date__ = timestamp(2026, 12, 31)
+__release_date__ = timestamp(2026, 6, 12)
 
 
 def main_cli():

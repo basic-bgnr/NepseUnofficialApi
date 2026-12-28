@@ -109,7 +109,7 @@ class _Nepse:
                 raise NepseInvalidServerResponse()
 
             case _:
-                raise NepseNetworkError()
+                raise NepseNetworkError(response)
 
     ############################################### PUBLIC METHODS###############################################
     def setTLSVerification(self, flag):
@@ -315,7 +315,7 @@ class AsyncNepse(_Nepse):
         return headers
 
     def init_client(self, tls_verify):
-        self.client = httpx.AsyncClient(verify=tls_verify, http2=False, timeout=100)
+        self.client = httpx.AsyncClient(verify=tls_verify, http2=True, timeout=5)
 
     async def requestGETAPI(self, url, include_authorization_headers=True):
         try:
@@ -335,7 +335,8 @@ class AsyncNepse(_Nepse):
             httpx.ConnectTimeout,
             httpx.LocalProtocolError,
             httpx.WriteError,
-        ):
+            httpx.ReadTimeout,
+        ) as error:
             return await self.requestGETAPI(url, include_authorization_headers)
         except NepseTokenExpired:
             await self.token_manager.update()
@@ -355,7 +356,17 @@ class AsyncNepse(_Nepse):
             httpx.ConnectError,
             httpx.ConnectTimeout,
             httpx.LocalProtocolError,
-        ):
+            httpx.WriteError,
+            httpx.ReadTimeout,
+        ) as error:
+            return await self.requestPOSTAPI(url, payload_generator)
+
+        # TODO: NepseNetworkError should be handled externally but for floorsheet request
+        # nepse is sending 404 error on valid url
+        except NepseNetworkError as error:
+            print(
+                f"NepseNetworkError RECEIVED on {error.response.url}\nstatus_code:{error.response.status_code}"
+            )
             return await self.requestPOSTAPI(url, payload_generator)
         except NepseTokenExpired:
             await self.token_manager.update()
@@ -560,7 +571,7 @@ class Nepse(_Nepse):
         return headers
 
     def init_client(self, tls_verify):
-        self.client = httpx.Client(verify=tls_verify, http2=True, timeout=100)
+        self.client = httpx.Client(verify=tls_verify, http2=True, timeout=5)
 
     def requestGETAPI(self, url, include_authorization_headers=True):
         try:
@@ -580,7 +591,8 @@ class Nepse(_Nepse):
             httpx.ConnectTimeout,
             httpx.LocalProtocolError,
             httpx.WriteError,
-        ):
+            httpx.ReadTimeout,
+        ) as error:
             return self.requestGETAPI(url, include_authorization_headers)
         except NepseTokenExpired:
             self.token_manager.update()
@@ -601,8 +613,19 @@ class Nepse(_Nepse):
             httpx.ConnectTimeout,
             httpx.LocalProtocolError,
             httpx.WriteError,
-        ):
+            httpx.ReadTimeout,
+        ) as error:
+            print(f"ERROR RECEIVED {error}")
             return self.requestPOSTAPI(url, payload_generator)
+
+        # TODO: NepseNetworkError should be handled externally but for floorsheet request
+        # nepse is sending 404 error on valid url
+        except NepseNetworkError as error:
+            print(
+                f"NepseNetworkError RECEIVED on {error.response.url}\nstatus_code:{error.response.status_code}"
+            )
+            return self.requestPOSTAPI(url, payload_generator)
+
         except NepseTokenExpired:
             self.token_manager.update()
             return self.requestPOSTAPI(url, payload_generator)
